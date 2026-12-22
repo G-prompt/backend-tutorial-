@@ -27,3 +27,7 @@ Endpoints
 
 - `POST /api/auth/signup` { username, email, password }
 - `POST /api/auth/login` { email, password }
+
+## Additional class project
+
+The Online Complaint and Incident Reporting System is maintained separately in [`online-complaint-reporting/`](./online-complaint-reporting/). Its setup instructions are in that folder's [README](./online-complaint-reporting/README.md), with API, MongoDB data-model, and execution-report documentation.

@@ -1,0 +1,246 @@
+openapi: 3.1.0
+info:
+  title: Online Complaint and Incident Reporting API
+  version: 1.0.0
+  description: REST API for submitting and reviewing complaints and incident reports.
+servers:
+  - url: http://localhost:3000/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Check API and MongoDB readiness
+      responses:
+        "200":
+          description: Database is connected
+        "503":
+          description: Database is unavailable
+  /auth/register:
+    post:
+      security: []
+      summary: Register a reporter account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Reporter account created
+        "400":
+          description: Invalid input
+        "409":
+          description: Email already registered
+  /auth/login:
+    post:
+      security: []
+      summary: Authenticate and receive a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated
+        "401":
+          description: Invalid email or password
+  /users/me:
+    get:
+      summary: Get the authenticated account
+      responses:
+        "200":
+          description: Current user
+        "401":
+          description: Missing or invalid token
+  /reports:
+    post:
+      summary: Submit a report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+      responses:
+        "201":
+          description: Report created
+        "400":
+          description: Invalid report input
+        "401":
+          description: Missing or invalid token
+    get:
+      summary: List reports visible to the authenticated account
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [submitted, in_review, resolved, rejected]
+        - in: query
+          name: category
+          schema:
+            type: string
+            enum: [safety, harassment, theft, property_damage, other]
+      responses:
+        "200":
+          description: Paginated reports
+        "401":
+          description: Missing or invalid token
+  /reports/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get an owned report or any report as an administrator
+      responses:
+        "200":
+          description: Report details
+        "404":
+          description: Report not found or not visible
+    patch:
+      summary: Edit an owned report that is still submitted
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportUpdate"
+      responses:
+        "200":
+          description: Report updated
+        "409":
+          description: Report is no longer editable
+  /reports/{id}/status:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Change report status (administrator only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusUpdate"
+      responses:
+        "200":
+          description: Status updated and recorded in history
+        "403":
+          description: Administrator role required
+        "409":
+          description: Invalid status transition
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+    ReportRequest:
+      type: object
+      additionalProperties: false
+      required: [title, description, category, incidentDate]
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 120
+        description:
+          type: string
+          minLength: 10
+          maxLength: 5000
+        category:
+          type: string
+          enum: [safety, harassment, theft, property_damage, other]
+        location:
+          type: string
+          maxLength: 200
+        incidentDate:
+          type: string
+          format: date
+    ReportUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 120
+        description:
+          type: string
+          minLength: 10
+          maxLength: 5000
+        category:
+          type: string
+          enum: [safety, harassment, theft, property_damage, other]
+        location:
+          type: string
+          maxLength: 200
+        incidentDate:
+          type: string
+          format: date
+    StatusUpdate:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [in_review, resolved, rejected]
+        adminNote:
+          type: string
+          maxLength: 2000
